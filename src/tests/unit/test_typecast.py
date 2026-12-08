@@ -27,6 +27,10 @@ def test_integer_money_str():
     assert typecast.integer('$125') == 125
     assert typecast.integer('$125.00') == 125
     assert typecast.integer('$125.75') == 125
+    assert typecast.integer('$1,123.00') == 1123
+    assert typecast.integer('1,123') == 1123
+    assert typecast.integer('  $ 1,234  ') == 1234
+    assert typecast.integer('1,5') == 1
 
 
 def test_char():
@@ -50,6 +54,9 @@ def test_numeric():
     assert typecast.numeric('1.5') == Decimal('1.5')
     assert typecast.numeric('') is None
     assert typecast.numeric(None) is None
+    assert typecast.numeric('$1,123.00') == Decimal('1123.00')
+    assert typecast.numeric('1,234.56') == Decimal('1234.56')
+    assert typecast.numeric('1,5') == Decimal('1.5')
 
 
 def test_to_float():

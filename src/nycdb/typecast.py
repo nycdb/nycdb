@@ -58,18 +58,36 @@ def downcase_fields_and_values(d):
     return dict((k.lower(), v.strip().lower()) for k, v in d.items())
 
 
+def _normalize_number_string(s: str) -> str:
+    """strip currency formatting and normalize comma/dot decimal separators"""
+    s = s.strip().replace("$", "").replace(" ", "")
+    if "," not in s:
+        return s
+    if "." in s:
+        if s.rfind(",") > s.rfind("."):
+            return s.replace(".", "").replace(",", ".")
+        return s.replace(",", "")
+    if s.count(",") > 1:
+        return s.replace(",", "")
+    before, after = s.split(",", 1)
+    if len(after) == 3 and after.isdigit():
+        return before + after
+    return before + "." + after
+
+
 def integer(i):
+    """parse integers from strings, including $ and thousands commas"""
     if i is None:
         return None
 
     if isinstance(i, int):
         return i
     try:
-        int_str = i.strip().replace("$", "")
+        int_str = _normalize_number_string(str(i))
 
         if int_str == "." or int_str == "":
             return None
-        elif "." in i:
+        elif "." in int_str:
             return int(int_str.split(".")[0])
         else:
             return int(int_str)
@@ -99,8 +117,21 @@ def char(x, n):
 
 
 def numeric(x):
+    """parse decimals from strings, including $ and thousands commas"""
+    if x is None:
+        return None
+    if isinstance(x, Decimal):
+        return x
+    if isinstance(x, (int, float)):
+        try:
+            return Decimal(x)
+        except (InvalidOperation, TypeError):
+            return None
     try:
-        return Decimal(x)
+        normalized = _normalize_number_string(str(x))
+        if normalized == "." or normalized == "":
+            return None
+        return Decimal(normalized)
     except (InvalidOperation, TypeError):
         return None
 
