@@ -39,7 +39,7 @@ def clean_headers(headers):
 
     String --> [String]
     """
-    s = headers.lower()
+    s = headers.lstrip("\ufeff").lower()
     for char in invalid_header_chars:
         s = s.replace(char, '')
     for old, new in replace_header_chars:
@@ -99,7 +99,7 @@ def to_csv(file_path_or_generator, header_replacements={}):
     if isinstance(file_path_or_generator, types.GeneratorType):
         f = io.StringIO(''.join(list(file_path_or_generator)))
     elif isinstance(file_path_or_generator, str):
-        f = open(file_path_or_generator, mode='r', encoding='utf-8', errors='replace')
+        f = open(file_path_or_generator, mode='r', encoding='utf-8-sig', errors='replace')
     else:
         raise ValueError("to_csv accepts Strings or Generators")
 

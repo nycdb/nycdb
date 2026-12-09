@@ -10,6 +10,14 @@ def test_extract_csvs_from_zip():
     assert list(csv_content) == result
 
 
+def test_to_csv_strips_bom(tmpdir):
+    f = tmpdir.join("bom.csv")
+    f.write("\ufeffname,value\nrow,1\n")
+    row = next(nycdb.transform.to_csv(f.strpath))
+    assert "name" in row
+    assert row["name"] == "row"
+
+
 def test_to_csv(tmpdir):
     f = tmpdir.join('test.csv')
     f.write("name,borough,block,lot\nalice,queens,1,2\nbob,bronx,3,4")

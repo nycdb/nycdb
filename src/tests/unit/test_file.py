@@ -1,5 +1,5 @@
 import nycdb
-from nycdb.file import safe_int
+from nycdb.file import csv_starts_like_csv, safe_int
 
 import time
 import http.server
@@ -45,6 +45,49 @@ def test_download_file(tmpdir):
     assert dest.read() == 'i am a file'
     # This should return True and not attempt to download the file again:
     assert nycdb.file.download_file('http://localhost:6789/www/file.txt', dest.strpath)
+
+
+def test_csv_starts_like_csv(tmpdir):
+    good = tmpdir.join("good.csv")
+    good.write('"Exempt Code","SDEA Code"\n')
+    assert csv_starts_like_csv(good.strpath) is True
+
+    bad = tmpdir.join("bad.csv")
+    bad.write('{\n  "error": true\n')
+    assert csv_starts_like_csv(bad.strpath) is False
+
+    empty = tmpdir.join("empty.csv")
+    empty.write("")
+    assert csv_starts_like_csv(empty.strpath) is False
+
+
+def test_download_skips_invalid_cached_csv(tmpdir):
+    dest = tmpdir.join("dof_exemption_classification_codes.csv")
+    dest.write("{\n")
+    received = []
+
+    class FakeResponse:
+        headers = {"content-length": "3"}
+
+        def iter_content(self, chunk_size):
+            received.append(True)
+            yield b"a,b\n"
+
+    import nycdb.file as file_mod
+
+    orig_get = file_mod.requests.get
+
+    def fake_get(url, stream=True):
+        return FakeResponse()
+
+    file_mod.requests.get = fake_get
+    try:
+        file_mod.download_file("http://example.com/x.csv", dest.strpath)
+    finally:
+        file_mod.requests.get = orig_get
+
+    assert received == [True]
+    assert dest.read() == "a,b\n"
 
 
 def test_safe_int():
