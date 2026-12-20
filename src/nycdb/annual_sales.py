@@ -45,7 +45,11 @@ class AnnualSales:
             workbook = openpyxl.load_workbook(self.filename)
             worksheet = workbook[workbook.sheetnames[0]]
             for row in worksheet.iter_rows(values_only=True):
-                yield list(row)
+                values = list(row)
+                # the 2018 files store the borough as a number, later years as text
+                if isinstance(values[0], (int, float)):
+                    values[0] = str(int(values[0]))
+                yield values
         else:
             workbook = xlrd.open_workbook(self.filename)
             worksheet = workbook.sheet_by_index(0)
