@@ -1,5 +1,5 @@
 import csv
-import io
+from contextlib import closing
 import re
 import types
 from zipfile import ZipFile
@@ -90,24 +90,48 @@ def extract_csv_from_zip(file_path, csv_file_path):
                 yield line.decode('UTF-8', 'ignore')
 
 
+def _iter_csv_lines(chunks):
+    """Reassemble LF-terminated physical lines without joining the entire CSV."""
+    pending = []
+    with closing(chunks):
+        for chunk in chunks:
+            if not isinstance(chunk, str):
+                raise TypeError("CSV generator must yield strings")
+            start = 0
+            while True:
+                end = chunk.find('\n', start)
+                if end == -1:
+                    if start < len(chunk):
+                        pending.append(chunk[start:])
+                    break
+                line = chunk[start:end + 1]
+                if pending:
+                    pending.append(line)
+                    line = ''.join(pending)
+                    pending.clear()
+                yield line
+                start = end + 1
+        if pending:
+            yield ''.join(pending)
+
+
 def to_csv(file_path_or_generator, header_replacements={}):
     """
-    Reads firstline as the headers and converts input into a stream of dicts
+    Reads firstline as the headers and converts input into a stream of dicts.
 
     String | Generator --> Generator
     """
     if isinstance(file_path_or_generator, types.GeneratorType):
-        f = io.StringIO(''.join(list(file_path_or_generator)))
+        source = closing(_iter_csv_lines(file_path_or_generator))
     elif isinstance(file_path_or_generator, str):
-        f = open(file_path_or_generator, mode='r', encoding='utf-8', errors='replace')
+        source = open(file_path_or_generator, mode='r', encoding='utf-8', errors='replace')
     else:
         raise ValueError("to_csv accepts Strings or Generators")
 
-    with f:
-        headers = clean_headers(f.readline())
+    with source as lines:
+        headers = clean_headers(next(lines, ''))
         headers = [header_replacements[h] if header_replacements.get(h) else h for h in headers]
-            #replace headers with table replacements and return new headers
-        for row in csv.DictReader(f, fieldnames=headers):
+        for row in csv.DictReader(lines, fieldnames=headers):
             yield row
 
 
